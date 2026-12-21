@@ -1,5 +1,10 @@
 {
   "releases": {
+    "3.5.9-beta3": [
+      "[Added] Add a toggle for Difftastic in the diff options",
+      "[Improved] Shorten the commit search placeholder",
+      "[Improved] Refine the diff options layout"
+    ],
     "3.5.9-beta2": [
       "[Fixed] Add syntax highlighting for .astro files - #21987. Thanks @JunDev76!",
       "[Fixed] Fix Windows scrollbar sync with react-virtualized Grid - #21940",
