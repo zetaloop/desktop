@@ -100,10 +100,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025]
+        os: [macos-15, windows-2025]
         arch: [x64, arm64]
         include:
-          - os: macos-26
+          - os: macos-15
             friendlyName: macOS
           - os: windows-2025
             friendlyName: Windows
@@ -125,9 +125,13 @@ jobs:
         if: runner.os == 'macOS'
         run: npm run validate-macos-version
       - name: Run desktop-trampoline tests
+        timeout-minutes: 5
+        shell: bash
         run: |
           cd vendor/desktop-trampoline
-          npm ci
+          npm ci --ignore-scripts
+          node "$GITHUB_WORKSPACE/node_modules/node-gyp/bin/node-gyp.js" rebuild
+          npm run build
           npm test
       - name: Start Windows unit tests alongside the build
         id: parallel-unit-tests
@@ -310,7 +314,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: macos-15
             friendlyName: macOS
             arch: arm64
           - os: windows-2025
