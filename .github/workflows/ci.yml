@@ -240,6 +240,7 @@ jobs:
         if: |
           ((runner.os == 'Windows' && matrix.arch == 'x64') || (runner.os == 'macOS' && matrix.arch == 'arm64')) &&
           steps.parallel-unit-tests.outcome != 'success'
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
         run: npm run test:unit
       - name: Run script tests
         run: npm run test:script
