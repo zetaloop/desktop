@@ -287,14 +287,12 @@ export class CommitMessageAvatar extends React.Component<
     if (this.props.managedAccount !== undefined) {
       return (
         <>
-          <p>Email: {this.props.email}</p>
+          <p>邮箱：{this.props.email}</p>
           {this.renderManagedIdentityInfo()}
           <Row className="button-row">
             <OkCancelButtonGroup
               className="managed-identity-actions"
-              okButtonText={
-                __DARWIN__ ? 'Edit Account Identity' : 'Edit account identity'
-              }
+              okButtonText="编辑账号身份"
               onOkButtonClick={this.onOpenGitSettings}
               onCancelButtonClick={this.onIgnoreClick}
             />
@@ -452,22 +450,23 @@ export class CommitMessageAvatar extends React.Component<
     return (
       <>
         <p>
-          GitHub Desktop uses the saved identity for this repository's assigned
-          account @{account.login} on {getFriendlyEndpoint(account.endpoint)}.
+          GitHub Desktop 使用此仓库所分配账号（
+          {getFriendlyEndpoint(account.endpoint)} 上的 @{account.login}
+          ）已保存的身份。
         </p>
         {this.props.managedAccountSignedOut && (
           <p>
-            This account is signed out. GitHub Desktop continues using the saved
-            identity. Sign in to check whether this email is attributed to this
-            account on GitHub.
+            此账号已退出登录。GitHub Desktop
+            仍将继续使用已保存的身份。登录以检查此邮箱是否归属于 GitHub
+            上的此账号。
           </p>
         )}
         <p className="secondary-text">
-          Edit this identity in{' '}
+          在{' '}
           <LinkButton onClick={this.onOpenGitSettings}>
-            {__DARWIN__ ? 'Preferences' : 'Options'} &gt; Git
-          </LinkButton>
-          . Changes also apply to other repositories assigned to this account.
+            {__DARWIN__ ? '偏好设置' : '选项'} &gt; Git
+          </LinkButton>{' '}
+          中编辑此身份。更改也会应用到分配给此账号的其他仓库。
         </p>
       </>
     )

@@ -260,9 +260,9 @@ export class AppError extends React.Component<IAppErrorProps, IAppErrorState> {
       return (
         <DialogFooter>
           <OkCancelButtonGroup
-            okButtonText="Retry push"
+            okButtonText="重试推送"
             onOkButtonClick={this.onRetryAction}
-            cancelButtonText="Close"
+            cancelButtonText="关闭"
             onCancelButtonClick={this.onCloseButtonClick}
           />
         </DialogFooter>

@@ -428,8 +428,8 @@ export class PushPullButton extends React.Component<
         <ToolbarButton
           {...this.defaultButtonProps()}
           icon={octicons.gitCommit}
-          title="Local commit run"
-          description="Finish or cancel before syncing"
+          title="本地提交运行中"
+          description="同步前请先完成或取消"
           disabled={true}
         />
       )

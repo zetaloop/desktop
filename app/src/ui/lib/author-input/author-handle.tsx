@@ -153,7 +153,7 @@ export class AuthorHandle extends React.Component<IAuthorHandleProps> {
           onClick={this.onRemoveClick}
           tabIndex={-1}
           disabled={this.props.readOnly}
-          aria-label={`Remove ${getDisplayTextForAuthor(author)}`}
+          aria-label={`移除 ${getDisplayTextForAuthor(author)}`}
         >
           <Octicon className="delete" symbol={octicons.x} />
         </button>

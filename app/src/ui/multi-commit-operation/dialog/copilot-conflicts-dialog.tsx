@@ -473,7 +473,7 @@ export class CopilotConflictsDialog extends React.Component<
             className="copilot-overflow-menu"
             onClick={onOverflowClick}
             disabled={this.state.isContinuing}
-            ariaLabel="File options"
+            ariaLabel="文件选项"
           >
             <Octicon symbol={octicons.kebabHorizontal} />
           </Button>
@@ -558,7 +558,7 @@ export class CopilotConflictsDialog extends React.Component<
         ? oursLabel
         : choice === 'theirs'
         ? theirsLabel
-        : 'Choose a resolution'
+        : '选择解决方案'
 
     const onDropdownClick = this.getSkippedDropdownClickHandler(skipped.path)
     const onOverflowClick = this.getOverflowMenuClickHandler(skipped.path)
@@ -574,7 +574,7 @@ export class CopilotConflictsDialog extends React.Component<
             className="copilot-resolution-dropdown"
             onClick={onDropdownClick}
             disabled={this.state.isContinuing}
-            ariaLabel="Choose a resolution for this file"
+            ariaLabel="为此文件选择解决方案"
           >
             <Octicon
               symbol={choice === undefined ? octicons.alert : octicons.check}
@@ -586,7 +586,7 @@ export class CopilotConflictsDialog extends React.Component<
             className="copilot-overflow-menu"
             onClick={onOverflowClick}
             disabled={this.state.isContinuing}
-            ariaLabel="File options"
+            ariaLabel="文件选项"
           >
             <Octicon symbol={octicons.kebabHorizontal} />
           </Button>
@@ -725,7 +725,7 @@ export class CopilotConflictsDialog extends React.Component<
               okButtonDisabled={hasUnresolvedSkippedFiles || isContinuing}
               okButtonTitle={
                 hasUnresolvedSkippedFiles
-                  ? 'Some files were skipped by Copilot. Those need to be resolved manually.'
+                  ? '部分文件被 Copilot 跳过，需要手动解决。'
                   : undefined
               }
               cancelButtonText={`Abort ${operation}`}

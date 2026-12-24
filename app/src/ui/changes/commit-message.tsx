@@ -800,9 +800,7 @@ export class CommitMessage extends React.Component<
     ) {
       this.props.onShowPopup({
         type: PopupType.Error,
-        error: new Error(
-          'The selected changes or commit options changed. Review your selection and try again.'
-        ),
+        error: new Error('所选改动或提交选项已变更，请检查您的选择后重试。'),
       })
       return
     }
@@ -845,9 +843,7 @@ export class CommitMessage extends React.Component<
       ) {
         this.props.onShowPopup({
           type: PopupType.Error,
-          error: new Error(
-            'The selected changes or commit options changed. Review your selection and try again.'
-          ),
+          error: new Error('所选改动或提交选项已变更，请检查您的选择后重试。'),
         })
         return
       }
@@ -1045,7 +1041,7 @@ export class CommitMessage extends React.Component<
               repository={repository.gitHubRepository}
               branch={branch}
               failures={repoRuleCommitAuthorFailures}
-              leadingText="The commit author email"
+              leadingText="提交作者邮箱"
             />
           )}
         </div>

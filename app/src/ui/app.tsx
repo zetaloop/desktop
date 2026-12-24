@@ -2940,7 +2940,7 @@ export class App extends React.Component<IAppProps, IAppState> {
             onAccepted={onAccepted}
             onDismissed={onPopupDismissedFn}
           >
-            Review and edit the generated message carefully before use.
+            使用前请仔细检查并按需编辑生成的提交消息。
           </CopilotDisclaimer>
         )
       }
@@ -2951,12 +2951,9 @@ export class App extends React.Component<IAppProps, IAppState> {
             onAccepted={popup.onAccepted}
             onDismissed={onPopupDismissedFn}
           >
-            Copilot will plan your selected changes, and GitHub Desktop will
-            create one or more local commits with their generated messages.
-            Copilot will not edit your files. You can cancel before local
-            acceptance to undo commits created by this run. If Push after
-            committing is enabled, all local commits are kept once pushing
-            starts, even if the push fails.
+            Copilot 将规划您选中的改动，GitHub Desktop
+            会使用生成的消息创建一个或多个本地提交。Copilot
+            不会编辑您的文件。在本地确认前，您可以取消以撤销本次运行创建的提交。如果启用了“提交后推送”，一旦开始推送，即使推送失败，所有本地提交也会被保留。
           </CopilotDisclaimer>
         )
       }
@@ -2973,8 +2970,7 @@ export class App extends React.Component<IAppProps, IAppState> {
             onAccepted={onAccepted}
             onDismissed={onPopupDismissedFn}
           >
-            Review the suggested resolutions carefully before applying them to
-            your files.
+            在将建议的解决方案应用到文件前，请仔细检查。
           </CopilotDisclaimer>
         )
       }

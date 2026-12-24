@@ -733,7 +733,7 @@ export class CloneRepository extends React.Component<
       Path.basename(Path.resolve(path)).toLowerCase().endsWith('.app')
     ) {
       return new Error(
-        'The local path cannot end in .app on macOS. Choose a different folder name to avoid creating an application bundle.'
+        '在 macOS 上，本地路径不能以 .app 结尾。请选择其他文件夹名称，以避免创建应用程序包。'
       )
     }
 
@@ -743,9 +743,7 @@ export class CloneRepository extends React.Component<
         this.validatedClonePath = { path, canonical }
       }
       if (isRepositoryAffectedByAssistedCommit(canonical)) {
-        return new Error(
-          'Finish or cancel the assisted commit run before cloning into this directory.'
-        )
+        return new Error('请先完成或取消辅助提交运行，再克隆到此目录。')
       }
       const directoryFiles = await readdir(path)
 
