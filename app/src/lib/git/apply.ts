@@ -17,19 +17,21 @@ import { getWorkingDirectoryDiff } from './diff'
 import { formatPatch, formatPatchToDiscardChanges } from '../patch-formatter'
 import { assertNever } from '../fatal-error'
 
+/** Stage selected lines using their certified diff basis when supplied. */
 export async function applyPatchToIndex(
   repository: Repository,
   file: WorkingDirectoryFileChange,
+  certifiedDiff?: ITextDiff | ILargeTextDiff,
   displayedDiff?: ITextDiff | ILargeTextDiff,
   requireDisplayedDiff: boolean = false
 ): Promise<void> {
-  if (displayedDiff !== undefined) {
+  if (certifiedDiff === undefined && displayedDiff !== undefined) {
     await assertDisplayedDiffMatchesWorkingDirectory(
       repository,
       file,
       displayedDiff
     )
-  } else if (requireDisplayedDiff) {
+  } else if (certifiedDiff === undefined && requireDisplayedDiff) {
     throw new Error(
       `Could not stage selected changes because the displayed diff is unavailable for ${file.path}`
     )
@@ -47,7 +49,7 @@ export async function applyPatchToIndex(
     // worst that could happen is that we re-stage a file already staged
     // by updateIndex.
     await git(
-      ['add', '--update', '--', file.status.oldPath],
+      ['--literal-pathspecs', 'add', '--update', '--', file.status.oldPath],
       repository.path,
       'applyPatchToIndex'
     )
@@ -55,7 +57,7 @@ export async function applyPatchToIndex(
     // Figure out the blob oid of the removed file
     // <mode> SP <type> SP <object> TAB <file>
     const oldFile = await git(
-      ['ls-tree', 'HEAD', '--', file.status.oldPath],
+      ['--literal-pathspecs', 'ls-tree', 'HEAD', '--', file.status.oldPath],
       repository.path,
       'applyPatchToIndex'
     )
@@ -80,7 +82,9 @@ export async function applyPatchToIndex(
   ]
 
   const diff =
-    displayedDiff ?? (await getWorkingDirectoryDiff(repository, file))
+    certifiedDiff ??
+    displayedDiff ??
+    (await getWorkingDirectoryDiff(repository, file))
 
   if (diff.kind !== DiffType.Text && diff.kind !== DiffType.LargeText) {
     const { kind } = diff

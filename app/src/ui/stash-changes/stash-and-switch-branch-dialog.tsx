@@ -72,6 +72,7 @@ export class StashAndSwitchBranch extends React.Component<
         <DialogFooter>
           <OkCancelButtonGroup
             okButtonText={__DARWIN__ ? '切换分支' : '切换分支'}
+            okButtonDisabled={isStashingChanges}
           />
         </DialogFooter>
       </Dialog>

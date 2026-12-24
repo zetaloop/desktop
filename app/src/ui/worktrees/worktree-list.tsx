@@ -1,9 +1,15 @@
 import * as React from 'react'
-import * as Path from 'path'
-import { WorktreeEntry } from '../../models/worktree'
+import {
+  WorktreeEntry,
+  getWorktreeAriaLabel,
+  getWorktreeDisplayName,
+} from '../../models/worktree'
 import { IFilterListGroup, IFilterListItem } from '../lib/filter-list'
 import { SectionFilterList } from '../lib/section-filter-list'
-import { WorktreeListItem } from './worktree-list-item'
+import {
+  WorktreeListItem,
+  renderWorktreeListItemTooltip,
+} from './worktree-list-item'
 import { Button } from '../lib/button'
 import { IMatches } from '../../lib/fuzzy-find'
 import { ClickSource } from '../lib/list'
@@ -51,7 +57,7 @@ export class WorktreeList extends React.Component<IWorktreeListProps> {
         identifier: 'main',
         items: [
           {
-            text: [Path.basename(mainWorktree.path)],
+            text: [getWorktreeDisplayName(mainWorktree)],
             id: mainWorktree.path,
             worktree: mainWorktree,
           },
@@ -63,7 +69,7 @@ export class WorktreeList extends React.Component<IWorktreeListProps> {
       groups.push({
         identifier: 'linked',
         items: linkedWorktrees.map(w => ({
-          text: [Path.basename(w.path)],
+          text: [getWorktreeDisplayName(w)],
           id: w.path,
           worktree: w,
         })),
@@ -86,9 +92,27 @@ export class WorktreeList extends React.Component<IWorktreeListProps> {
     )
   }
 
+  private renderRowFocusTooltip = (item: IWorktreeListItem) =>
+    renderWorktreeListItemTooltip(item.worktree)
+
+  private getGroupLabel(identifier: WorktreeGroupIdentifier) {
+    return identifier === 'main' ? '主工作树' : '链接工作树'
+  }
+
+  private getGroupAriaLabel = (group: number) => {
+    const identifier = this.getGroups(this.props.worktrees)[group].identifier
+    return this.getGroupLabel(identifier)
+  }
+
+  private getItemAriaLabel = (item: IWorktreeListItem) =>
+    getWorktreeAriaLabel(item.worktree)
+
   private renderGroupHeader = (identifier: WorktreeGroupIdentifier) => {
-    const label = identifier === 'main' ? '主工作树' : '链接工作树'
-    return <div className="filter-list-group-header">{label}</div>
+    return (
+      <div className="filter-list-group-header">
+        {this.getGroupLabel(identifier)}
+      </div>
+    )
   }
 
   private onRenderNewButton = () => {
@@ -135,7 +159,10 @@ export class WorktreeList extends React.Component<IWorktreeListProps> {
         onFilterTextChanged={this.props.onFilterTextChanged}
         selectedItem={null}
         renderItem={this.renderItem}
+        renderRowFocusTooltip={this.renderRowFocusTooltip}
         renderGroupHeader={this.renderGroupHeader}
+        getItemAriaLabel={this.getItemAriaLabel}
+        getGroupAriaLabel={this.getGroupAriaLabel}
         onItemClick={this.onItemClick}
         groups={groups}
         invalidationProps={this.props.worktrees}

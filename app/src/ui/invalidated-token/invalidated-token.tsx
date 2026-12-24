@@ -2,12 +2,11 @@ import * as React from 'react'
 import { Dialog, DialogContent, DialogFooter } from '../dialog'
 import { Dispatcher } from '../dispatcher'
 import { OkCancelButtonGroup } from '../dialog/ok-cancel-button-group'
-import { Account, isEnterpriseAccount } from '../../models/account'
-import { getHTMLURL } from '../../lib/api'
+import { Account } from '../../models/account'
 import { Ref } from '../lib/ref'
 
 interface IInvalidatedTokenProps {
-  readonly dispatcher: Dispatcher
+  readonly dispatcher: Pick<Dispatcher, 'showAccountSignInDialog'>
   readonly account: Account
   readonly onDismissed: () => void
 }
@@ -29,8 +28,8 @@ export class InvalidatedToken extends React.Component<IInvalidatedTokenProps> {
         onDismissed={this.props.onDismissed}
       >
         <DialogContent>
-          账号登录令牌失效，您已退出 <Ref>{account.friendlyEndpoint}</Ref>{' '}
-          账号。需要重新登录吗？
+          账号登录令牌失效，您已退出 <Ref>{account.friendlyEndpoint}</Ref> 上的{' '}
+          <Ref>{account.login}</Ref> 账号。需要重新登录吗？
         </DialogContent>
         <DialogFooter>
           <OkCancelButtonGroup okButtonText="登录" cancelButtonText="取消" />
@@ -44,12 +43,8 @@ export class InvalidatedToken extends React.Component<IInvalidatedTokenProps> {
 
     onDismissed()
 
-    if (isEnterpriseAccount(account)) {
-      dispatcher.showEnterpriseSignInDialog(
-        getHTMLURL(this.props.account.endpoint)
-      )
-    } else {
-      dispatcher.showDotComSignInDialog()
-    }
+    // Other accounts may still be signed in to the same endpoint, so sign
+    // back in to this specific account rather than any account.
+    dispatcher.showAccountSignInDialog(account.endpoint, account.login)
   }
 }

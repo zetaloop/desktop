@@ -1,6 +1,7 @@
 import * as Path from 'path'
 import type { Repository } from '../../models/repository'
 import type { WorktreeEntry, WorktreeType } from '../../models/worktree'
+import { pathExists } from '../path-exists'
 import { git } from './core'
 
 export function parseWorktreePorcelainOutput(
@@ -66,15 +67,68 @@ export async function listWorktrees(
   return parseWorktreePorcelainOutput(result.stdout)
 }
 
+export async function listWorktreesFromGitDir(
+  gitDir: string
+): Promise<ReadonlyArray<WorktreeEntry>> {
+  const result = await git(
+    ['--git-dir', gitDir, 'worktree', 'list', '--porcelain', '-z'],
+    gitDir,
+    'listWorktreesFromGitDir'
+  )
+
+  return parseWorktreePorcelainOutput(result.stdout)
+}
+
+/**
+ * Resolve the path to the main worktree of the repository the given repository
+ * belongs to, or null if it is already the main worktree or cannot be resolved.
+ *
+ * Prefers the path recorded when Desktop switched onto the worktree, falling
+ * back to the worktree's administrative git dir for repositories recorded
+ * before that path was persisted. The fallback only works while that metadata
+ * exists — `git worktree remove` and `git worktree prune` both delete it.
+ */
+export async function resolveMainWorktreePath(
+  repository: Repository
+): Promise<string | null> {
+  const { mainWorktreePath, gitDir, path } = repository
+
+  if (mainWorktreePath === path) {
+    return null
+  }
+
+  // A recorded path can outlive the location it names, so treat it as a hint
+  // rather than the answer — otherwise a stale one would suppress the lookup
+  // below, which may well still work.
+  if (mainWorktreePath !== undefined && (await pathExists(mainWorktreePath))) {
+    return mainWorktreePath
+  }
+
+  if (gitDir === undefined) {
+    return null
+  }
+
+  const mainWorktree = (await listWorktreesFromGitDir(gitDir)).find(
+    wt => wt.type === 'main'
+  )
+
+  return mainWorktree === undefined || mainWorktree.path === path
+    ? null
+    : mainWorktree.path
+}
+
+/** Options for creating and checking out a worktree. */
+export interface IAddWorktreeOptions {
+  /** Branch name used with -b (create new branch). */
+  readonly createBranch?: string
+  /** Commit-ish to check out (branch name, ref, or SHA). */
+  readonly commitish?: string
+}
+
 export async function addWorktree(
   repository: Repository,
   path: string,
-  options: {
-    /** Branch name used with -b (create new branch) */
-    readonly createBranch?: string
-    /** Commit-ish to check out (branch name, ref, or SHA) */
-    readonly commitish?: string
-  } = {}
+  options: IAddWorktreeOptions = {}
 ): Promise<void> {
   const args = ['worktree', 'add']
 
@@ -82,7 +136,7 @@ export async function addWorktree(
     args.push('-b', options.createBranch)
   }
 
-  args.push(path)
+  args.push('--', path)
 
   if (options.commitish) {
     args.push(options.commitish)
@@ -105,14 +159,29 @@ export async function removeWorktree(
   await git(args, repositoryPath, 'removeWorktree')
 }
 
+/**
+ * Move (rename) a linked worktree from `oldPath` to `newPath`.
+ *
+ * Git is run from the main worktree rather than from `repository.path` since
+ * the repository is frequently the very worktree being moved, and Windows
+ * refuses to rename a directory that is the working directory of a process.
+ */
 export async function moveWorktree(
   repository: Repository,
   oldPath: string,
   newPath: string
 ): Promise<void> {
+  const mainWorktree = (await listWorktrees(repository)).find(
+    wt => wt.type === 'main'
+  )
+
+  if (mainWorktree === undefined) {
+    throw new Error('Could not determine the main worktree of the repository')
+  }
+
   await git(
-    ['worktree', 'move', oldPath, newPath],
-    repository.path,
+    ['worktree', 'move', '--', oldPath, newPath],
+    mainWorktree.path,
     'moveWorktree'
   )
 }

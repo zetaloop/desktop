@@ -6,8 +6,11 @@ import { Row } from '../lib/row'
 import { RadioGroup } from '../lib/radio-group'
 import { assertNever } from '../../lib/fatal-error'
 import memoizeOne from 'memoize-one'
+import { IManagedCommitIdentity } from '../../lib/managed-commit-identity'
 
 interface IGitConfigProps {
+  readonly managedCommitIdentityEnabled?: boolean
+  readonly managedCommitIdentity?: IManagedCommitIdentity
   readonly account: Account | null
 
   readonly gitConfigLocation: GitConfigLocation
@@ -49,6 +52,25 @@ export class GitConfig extends React.Component<IGitConfigProps> {
   }
 
   public render() {
+    const identity = this.props.managedCommitIdentity
+    if (this.props.managedCommitIdentityEnabled) {
+      return (
+        <DialogContent>
+          <h2>GitHub Desktop 管理此仓库的提交身份</h2>
+          {identity === undefined ? (
+            <p role="alert">请登录此仓库对应的账号一次以初始化其提交身份。</p>
+          ) : (
+            <p>
+              {identity.name} &lt;{identity.email}&gt;
+            </p>
+          )}
+          <p className="settings-description">
+            请在{__DARWIN__ ? '偏好设置' : '选项'} &gt; Git
+            中编辑此账号的身份。外部应用将继续使用此仓库现有的 Git 配置。
+          </p>
+        </DialogContent>
+      )
+    }
     const configOptions = [GitConfigLocation.Global, GitConfigLocation.Local]
     const selectionOption =
       configOptions.find(o => o === this.props.gitConfigLocation) ??

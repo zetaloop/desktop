@@ -1,10 +1,9 @@
-import { Menu, shell, app, BrowserWindow } from 'electron'
+import { Menu, app, BrowserWindow } from 'electron'
 import { ensureItemIds } from './ensure-item-ids'
 import { MenuEvent } from './menu-event'
 import { truncateWithEllipsis } from '../../lib/truncate-with-ellipsis'
 import { getLogDirectoryPath } from '../../lib/logging/get-log-path'
-import { UNSAFE_openDirectory } from '../shell'
-import { enableWorktreeSupport } from '../../lib/feature-flag'
+import { openInBrowser, UNSAFE_openDirectory } from '../shell'
 import { MenuLabelsEvent } from '../../models/menu-labels'
 import * as ipcWebContents from '../ipc-webcontents'
 import { mkdir } from 'fs/promises'
@@ -205,7 +204,6 @@ export function buildDefaultMenuTemplate({
         id: 'show-worktrees-list',
         accelerator: 'CmdOrCtrl+Alt+W',
         click: emit('show-worktrees'),
-        visible: enableWorktreeSupport(),
       },
       separator,
       {
@@ -366,6 +364,14 @@ export function buildDefaultMenuTemplate({
         click: emit('open-external-editor'),
       },
       {
+        label: __DARWIN__
+          ? '在 GitHub Copilot 中打开'
+          : '在 GitHub Copilot 中打开',
+        id: 'open-in-copilot-app',
+        accelerator: 'CmdOrCtrl+Shift+J',
+        click: emit('open-in-copilot-app'),
+      },
+      {
         label: __DARWIN__ ? '选择编辑器打开…' : '选择编辑器打开…',
         id: 'open-with-external-editor',
         accelerator: 'CmdOrCtrl+Shift+Alt+A',
@@ -384,9 +390,8 @@ export function buildDefaultMenuTemplate({
         label: __DARWIN__ ? '新建工作树…' : '新建工作树…',
         click: emit('create-worktree'),
         accelerator: 'CmdOrCtrl+Shift+W',
-        visible: enableWorktreeSupport(),
       },
-      ...(enableWorktreeSupport() ? [separator] : []),
+      separator,
       {
         label: __DARWIN__ ? '仓库设置…' : '仓库设置…',
         id: 'show-repository-settings',
@@ -514,40 +519,32 @@ export function buildDefaultMenuTemplate({
   const submitIssueItem: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? '报告问题…' : '报告问题…',
     click() {
-      shell
-        .openExternal('https://github.com/desktop/desktop/issues/new/choose')
-        .catch(err => log.error('Failed opening issue creation page', err))
+      openInBrowser('https://github.com/desktop/desktop/issues/new/choose')
     },
   }
 
   const contactSupportItem: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? '在线支持…' : '在线支持…',
     click() {
-      shell
-        .openExternal(
-          `https://github.com/contact?from_desktop_app=1&app_version=${app.getVersion()}`
-        )
-        .catch(err => log.error('Failed opening contact support page', err))
+      openInBrowser(
+        `https://github.com/contact?from_desktop_app=1&app_version=${app.getVersion()}`
+      )
     },
   }
 
   const showUserGuides: Electron.MenuItemConstructorOptions = {
     label: '使用指南',
     click() {
-      shell
-        .openExternal('https://docs.github.com/zh/desktop')
-        .catch(err => log.error('Failed opening user guides page', err))
+      openInBrowser('https://docs.github.com/zh/desktop')
     },
   }
 
   const showKeyboardShortcuts: Electron.MenuItemConstructorOptions = {
     label: __DARWIN__ ? '快捷键表' : '快捷键表',
     click() {
-      shell
-        .openExternal(
-          'https://docs.github.com/zh/desktop/installing-and-configuring-github-desktop/overview/keyboard-shortcuts'
-        )
-        .catch(err => log.error('Failed opening keyboard shortcuts page', err))
+      openInBrowser(
+        'https://docs.github.com/zh/desktop/installing-and-configuring-github-desktop/overview/keyboard-shortcuts'
+      )
     },
   }
 
@@ -648,6 +645,9 @@ export function emit(name: MenuEvent): ClickHandler {
         ? focusedWindow
         : BrowserWindow.getAllWindows()[0]
     if (window !== undefined) {
+      if (!window.isVisible()) {
+        window.show()
+      }
       ipcWebContents.send(window.webContents, 'menu-event', name)
     }
   }

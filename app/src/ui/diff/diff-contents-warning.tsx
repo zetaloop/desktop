@@ -80,9 +80,11 @@ export class DiffContentsWarning extends React.Component<IDiffContentsWarningPro
         const { lineEndingsChange } = item
         return (
           <>
-            根据 Git 配置，该文件的换行符将从 '{lineEndingsChange.from}' 转换为
-            '{lineEndingsChange.to}
-            '。
+            该文件使用 '{lineEndingsChange.from}' 换行符，但{' '}
+            <LinkButton uri="https://docs.github.com/zh/get-started/git-basics/configuring-git-to-handle-line-endings">
+              Git 已配置为在下次检出时将其转换
+            </LinkButton>
+            为 '{lineEndingsChange.to}'。
           </>
         )
     }

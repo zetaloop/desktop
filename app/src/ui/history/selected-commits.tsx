@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { clipboard } from 'electron'
+import { writeClipboardText } from '../main-process-proxy'
 import * as Path from 'path'
 
 import { Repository } from '../../models/repository'
@@ -12,13 +12,13 @@ import { revealInFileManager } from '../../lib/app-shell'
 
 import { openFile } from '../lib/open-file'
 import {
-  isSafeFileExtension,
   CopyFilePathLabel,
   DefaultEditorLabel,
   RevealInFileManagerLabel,
   OpenWithDefaultProgramLabel,
   CopyRelativeFilePathLabel,
 } from '../lib/context-menu'
+import { getDefaultFileAction } from '../lib/default-file-action'
 import { ThrottledScheduler } from '../lib/throttled-scheduler'
 
 import { Dispatcher } from '../dispatcher'
@@ -67,12 +67,6 @@ interface ISelectedCommitsProps {
 
   /** Whether we should display side by side diffs. */
   readonly showSideBySideDiff: boolean
-
-  /**
-   * Called when the user requests to open a binary file in an the
-   * system-assigned application for said file type.
-   */
-  readonly onOpenBinaryFile: (fullPath: string) => void
 
   /** Called when the user requests to open a submodule. */
   readonly onOpenSubmodule: (fullPath: string) => void
@@ -169,7 +163,6 @@ export class SelectedCommits extends React.Component<
           hideWhitespaceInDiff={this.props.hideWhitespaceInDiff}
           showDiffCheckMarks={false}
           showSideBySideDiff={this.props.showSideBySideDiff}
-          onOpenBinaryFile={this.props.onOpenBinaryFile}
           onChangeImageDiffType={this.props.onChangeImageDiffType}
           onHideWhitespaceInDiffChanged={this.onHideWhitespaceInDiffChanged}
           onOpenSubmodule={this.props.onOpenSubmodule}
@@ -399,9 +392,7 @@ export class SelectedCommits extends React.Component<
       return
     }
 
-    const extension = Path.extname(file.path)
-
-    const isSafeExtension = isSafeFileExtension(extension)
+    const canOpenWithDefaultProgram = getDefaultFileAction(fullPath) === 'open'
     const openInExternalEditor = externalEditorLabel
       ? `打开 ${externalEditorLabel}` // 去除中文间多余空格
           .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
@@ -421,16 +412,16 @@ export class SelectedCommits extends React.Component<
       {
         label: OpenWithDefaultProgramLabel,
         action: () => this.onOpenItem(file.path),
-        enabled: isSafeExtension && fileExistsOnDisk,
+        enabled: canOpenWithDefaultProgram && fileExistsOnDisk,
       },
       { type: 'separator' },
       {
         label: CopyFilePathLabel,
-        action: () => clipboard.writeText(fullPath),
+        action: () => writeClipboardText(fullPath),
       },
       {
         label: CopyRelativeFilePathLabel,
-        action: () => clipboard.writeText(Path.normalize(file.path)),
+        action: () => writeClipboardText(Path.normalize(file.path)),
       },
       { type: 'separator' },
     ]

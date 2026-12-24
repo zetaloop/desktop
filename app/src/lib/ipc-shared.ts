@@ -67,6 +67,12 @@ export type RequestChannels = {
   focus: () => void
   blur: () => void
   'update-accounts': (accounts: ReadonlyArray<EndpointToken>) => void
+  'resolve-image-token': (
+    requestId: number,
+    endpoint: string,
+    token: string
+  ) => void
+  'resolved-image-token': (requestId: number, token: string | null) => void
   'quit-and-install-updates': () => void
   'quit-app': () => void
   'minimize-window': () => void
@@ -105,12 +111,14 @@ export type RequestResponseChannels = {
   'is-running-under-arm64-translation': () => Promise<boolean>
   'move-to-trash': (path: string) => Promise<void>
   'show-item-in-folder': (path: string) => Promise<void>
+  'write-clipboard-text': (text: string) => Promise<void>
+  'confirm-reveal-directory': () => Promise<boolean>
   'show-contextual-menu': (
     items: ReadonlyArray<ISerializableMenuItem>,
     addSpellCheckMenu: boolean
   ) => Promise<ReadonlyArray<number> | null>
   'is-window-focused': () => Promise<boolean>
-  'open-external': (path: string) => Promise<boolean>
+  'open-in-browser': (url: string) => Promise<boolean>
   'is-in-application-folder': () => Promise<boolean | null>
   'move-to-applications-folder': () => Promise<void>
   'check-for-updates': (url: string) => Promise<Error | undefined>
@@ -135,4 +143,5 @@ export type RequestResponseChannels = {
   ) => Promise<string | null>
   'get-notifications-permission': () => Promise<DesktopNotificationPermission>
   'request-notifications-permission': () => Promise<boolean>
+  'open-notification-settings': () => Promise<boolean>
 }

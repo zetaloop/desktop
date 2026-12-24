@@ -1,12 +1,18 @@
-import type { CopilotModelSelections } from './stores/copilot-store'
+import type {
+  CopilotModelsByAccount,
+  CopilotModelSelectionsByAccount,
+  CopilotQuotaSnapshotsByAccount,
+} from './stores/copilot-store'
 import type { IBYOKProvider } from './copilot/byok'
 import type { IConflictResolutionModelDisplay } from './copilot/conflict-resolution-model'
 import type {
   IFileResolution,
   IConflictResolutionProgress,
   ICopilotResolutionSummary,
+  ICopilotSkippedFile,
 } from './copilot-conflict-resolution'
-import { Account } from '../models/account'
+import { Account, IAccountIdentity } from '../models/account'
+import { ICommitIdentitySettings } from './managed-commit-identity'
 import { CommitIdentity } from '../models/commit-identity'
 import { IDiff, ImageDiffType } from '../models/diff'
 import { Repository, ILocalRepositoryState } from '../models/repository'
@@ -27,6 +33,8 @@ import {
 import { Author } from '../models/author'
 import { MergeTreeResult } from '../models/merge'
 import { ICommitMessage } from '../models/commit-message'
+import { CommitMode } from '../models/commit-mode'
+import { AssistedCommitRunState } from '../models/assisted-commit-run'
 import {
   IRevertProgress,
   Progress,
@@ -64,7 +72,6 @@ import { IAPIRepoRuleset } from './api'
 import { ICustomIntegration } from './custom-integration'
 import { Emoji } from './emoji'
 import { IUpdateState } from '../ui/lib/update-store'
-import type { Model } from '@github/copilot-sdk/dist/generated/rpc'
 
 export enum SelectionType {
   Repository,
@@ -88,6 +95,7 @@ export type PossibleSelections =
 /** All of the shared app state. */
 export interface IAppState {
   readonly accounts: ReadonlyArray<Account>
+  readonly commitIdentitySettings: ICommitIdentitySettings
   /**
    * The current list of repositories tracked in the application
    */
@@ -307,6 +315,12 @@ export interface IAppState {
   /** The currently selected tab for Clone Repository. */
   readonly selectedCloneRepositoryTab: CloneRepositoryTab
 
+  /**
+   * The account last picked in the GitHub tab of Clone Repository during this
+   * session, or null if none has been picked yet.
+   */
+  readonly selectedCloneAccount: IAccountIdentity | null
+
   /** The currently selected tab for the Branches foldout. */
   readonly selectedBranchesTab: BranchesTab
 
@@ -318,6 +332,9 @@ export interface IAppState {
 
   /** The selected tab size preference */
   readonly selectedTabSize: number
+
+  /** Whether to show the worktree dropdown even without linked worktrees. */
+  readonly alwaysShowWorktreeList: boolean
 
   /**
    * A map keyed on a user account (GitHub.com or GitHub Enterprise)
@@ -370,6 +387,9 @@ export interface IAppState {
   /** Info needed to launch a custom shell chosen by the user. */
   readonly customShell: ICustomIntegration | null
 
+  /** User-configured path to the GitHub Copilot app, or null for auto-detection. */
+  readonly copilotAppPath: string | null
+
   /**
    * Whether or not the CI status popover is visible.
    */
@@ -413,17 +433,14 @@ export interface IAppState {
 
   /** Whether the changes filter is shown */
   readonly showChangesFilter: boolean
-  /**
-   * Per-feature Copilot model selections. An absent key means the default
-   * model will be used for that feature.
-   */
-  readonly selectedCopilotModels: CopilotModelSelections
+  /** Account-scoped Copilot model selections. */
+  readonly selectedCopilotModelsByAccount: CopilotModelSelectionsByAccount
 
-  /**
-   * The list of available Copilot models fetched from the SDK.
-   * Null when the list has not been fetched yet.
-   */
-  readonly copilotModels: ReadonlyArray<Model> | null
+  /** Account-scoped Copilot model lists, keyed by Copilot account cache key. */
+  readonly copilotModelsByAccount: CopilotModelsByAccount
+
+  /** Account-scoped Copilot quota snapshots, keyed by Copilot account cache key. */
+  readonly copilotQuotaSnapshotsByAccount: CopilotQuotaSnapshotsByAccount
 
   /**
    * The list of user-configured Copilot model providers (BYOK). Empty when
@@ -825,6 +842,18 @@ export interface IChangesState {
   /** The commit message for a work-in-progress commit in the changes view. */
   readonly commitMessage: ICommitMessage
 
+  /** The repository's preferred commit mode, even when assisted commits are unavailable. */
+  readonly commitMode: CommitMode
+
+  /** Shared per-repository opt-in for ordinary manual and assisted commits. */
+  readonly pushAfterCommit: boolean
+
+  /** The repository's awaited assisted run, independent of the selected repository and mounted UI. */
+  readonly assistedCommit: AssistedCommitRunState
+
+  /** A real callback may be offered only when the account, SDK, runtime, and preview gates pass. */
+  readonly assistedCommitAvailable: boolean
+
   /**
    * Whether or not to show a field for adding co-authors to
    * a commit (currently only supported for GH/GHE repositories)
@@ -1099,6 +1128,14 @@ export interface IMultiCommitOperationState {
    * successful resolution so the result dialog can display per-file reasoning.
    */
   readonly copilotResolutions: ReadonlyArray<IFileResolution> | null
+
+  /**
+   * Conflicted files Copilot did not resolve, with the reason each was skipped
+   * (too large, unreadable, no parseable markers, etc.). Null when Copilot
+   * hasn't been invoked or hasn't yet completed. Surfaced in the result dialog
+   * so the user can resolve these manually before continuing.
+   */
+  readonly copilotSkippedFiles: ReadonlyArray<ICopilotSkippedFile> | null
 
   /**
    * Progress of the in-flight Copilot conflict resolution request. Null when

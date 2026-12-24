@@ -7,11 +7,9 @@ import { type IBYOKProvider, encodeModelKey } from '../../lib/copilot/byok'
 import { IFilterListGroup, IFilterListItem } from './filter-list'
 import { PopoverDecoration } from './popover'
 import { PopoverDropdown } from './popover-dropdown'
+import { LinkButton } from './link-button'
 import { SectionFilterList } from './section-filter-list'
-import type {
-  Model,
-  ModelBilling,
-} from '@github/copilot-sdk/dist/generated/rpc'
+import type { Model, ModelBilling } from '../../lib/copilot/types'
 
 interface ICopilotModelPickerProps {
   readonly label: string
@@ -19,6 +17,7 @@ interface ICopilotModelPickerProps {
   readonly byokProviders: ReadonlyArray<IBYOKProvider>
   readonly value: string
   readonly onChange: (value: string) => void
+  readonly onConfigureCustomProviders?: () => void
   readonly maxHeight?: number
 }
 
@@ -379,6 +378,11 @@ export class CopilotModelPicker extends React.Component<
     this.setState({ selectedItemId: selectedItem?.id })
   }
 
+  private onConfigureCustomProviders = () => {
+    this.popoverRef.current?.closePopover()
+    this.props.onConfigureCustomProviders?.()
+  }
+
   private getRowHeight = ({
     item,
   }: {
@@ -459,6 +463,13 @@ export class CopilotModelPicker extends React.Component<
       <PopoverDropdown
         className="copilot-model-picker"
         contentTitle="选择模型"
+        contentHeaderAccessory={
+          this.props.onConfigureCustomProviders === undefined ? undefined : (
+            <LinkButton onClick={this.onConfigureCustomProviders}>
+              配置自定义提供商…
+            </LinkButton>
+          )
+        }
         buttonContent={this.renderButtonContent(buttonItem)}
         buttonAriaLabel={buttonAriaLabel}
         decoration={PopoverDecoration.Bordered}

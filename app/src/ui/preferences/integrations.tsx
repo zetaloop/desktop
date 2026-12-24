@@ -7,10 +7,13 @@ import { Shell, parse as parseShell } from '../../lib/shells'
 import { suggestedExternalEditor } from '../../lib/editors/shared'
 import { CustomIntegrationForm } from './custom-integration-form'
 import { ICustomIntegration } from '../../lib/custom-integration'
-import { enableCustomIntegration } from '../../lib/feature-flag'
 import { Checkbox, CheckboxValue } from '../lib/checkbox'
 import { TextBox } from '../lib/text-box'
 import { TabBar } from '../tab-bar'
+import { Button } from '../lib/button'
+import { InputError } from '../lib/input-description/input-error'
+import { showOpenDialog } from '../main-process-proxy'
+import { copilotAppMarketingUrl } from '../../lib/copilot-app'
 
 const CustomIntegrationValue = 'other'
 const DifftasticDocsUrl = 'https://difftastic.wilfred.me.uk/'
@@ -25,12 +28,15 @@ interface IIntegrationsPreferencesProps {
   readonly customEditor: ICustomIntegration
   readonly useCustomShell: boolean
   readonly customShell: ICustomIntegration
+  readonly copilotAppPath: string
+  readonly copilotAppPathError?: string
   readonly onSelectedEditorChanged: (editor: string) => void
   readonly onSelectedShellChanged: (shell: Shell) => void
   readonly onUseCustomEditorChanged: (useCustomEditor: boolean) => void
   readonly onCustomEditorChanged: (customEditor: ICustomIntegration) => void
   readonly onUseCustomShellChanged: (useCustomShell: boolean) => void
   readonly onCustomShellChanged: (customShell: ICustomIntegration) => void
+  readonly onCopilotAppPathChanged: (path: string) => void
   readonly copilotUseCommitHistoryStyle: boolean
   readonly onCopilotUseCommitHistoryStyleChanged: (value: boolean) => void
   readonly copilotCustomStyle: string
@@ -48,6 +54,7 @@ interface IIntegrationsPreferencesState {
   readonly customEditor: ICustomIntegration
   readonly useCustomShell: boolean
   readonly customShell: ICustomIntegration
+  readonly copilotAppPath: string
   readonly copilotUseCommitHistoryStyle: boolean
   readonly copilotCustomStyle: string
   readonly copilotDiffTruncationLimit: number
@@ -72,6 +79,7 @@ export class Integrations extends React.Component<
       customEditor: this.props.customEditor,
       useCustomShell: this.props.useCustomShell,
       customShell: this.props.customShell,
+      copilotAppPath: this.props.copilotAppPath,
       copilotUseCommitHistoryStyle: this.props.copilotUseCommitHistoryStyle,
       copilotCustomStyle: this.props.copilotCustomStyle,
       copilotDiffTruncationLimit: this.props.copilotDiffTruncationLimit,
@@ -111,6 +119,7 @@ export class Integrations extends React.Component<
       useCustomShell: nextProps.useCustomShell,
       customShell: nextProps.customShell,
       customEditor: nextProps.customEditor,
+      copilotAppPath: nextProps.copilotAppPath,
       copilotUseCommitHistoryStyle: nextProps.copilotUseCommitHistoryStyle,
       copilotCustomStyle: nextProps.copilotCustomStyle,
       copilotDiffTruncationLimit: nextProps.copilotDiffTruncationLimit,
@@ -119,26 +128,24 @@ export class Integrations extends React.Component<
   }
 
   public componentDidMount(): void {
-    if (enableCustomIntegration()) {
-      const {
-        availableEditors,
-        availableShells,
-        useCustomEditor,
-        useCustomShell,
-      } = this.props
+    const {
+      availableEditors,
+      availableShells,
+      useCustomEditor,
+      useCustomShell,
+    } = this.props
 
-      // When there are no available editors or shells, the `Select` component
-      // will have the custom editor or shell already selected, but we need
-      // to handle that as initial value, otherwise the custom integration
-      // form won't be rendered.
+    // When there are no available editors or shells, the `Select` component
+    // will have the custom editor or shell already selected, but we need
+    // to handle that as initial value, otherwise the custom integration
+    // form won't be rendered.
 
-      if (availableEditors.length === 0 && !useCustomEditor) {
-        this.setSelectedEditor(CustomIntegrationValue)
-      }
+    if (availableEditors.length === 0 && !useCustomEditor) {
+      this.setSelectedEditor(CustomIntegrationValue)
+    }
 
-      if (availableShells.length === 0 && !useCustomShell) {
-        this.setSelectedShell(CustomIntegrationValue)
-      }
+    if (availableShells.length === 0 && !useCustomShell) {
+      this.setSelectedShell(CustomIntegrationValue)
     }
   }
 
@@ -244,31 +251,8 @@ export class Integrations extends React.Component<
   private renderExternalEditor() {
     const options = this.props.availableEditors
     const { selectedExternalEditor, useCustomEditor } = this.state
-    const label = __DARWIN__ ? '编辑器' : '编辑器'
-
-    if (!enableCustomIntegration() && options.length === 0) {
-      // this is emulating the <Select/> component's UI so the styles are
-      // consistent for either case.
-      //
-      // TODO: see whether it makes sense to have a fallback UI
-      // which we display when the select list is empty
-      return (
-        <div className="select-component no-options-found">
-          <label>{label}</label>
-          <span>
-            没有可用的编辑器。
-            <LinkButton uri={suggestedExternalEditor.url}>
-              装个 {suggestedExternalEditor.name}
-            </LinkButton>
-            ？
-          </span>
-        </div>
-      )
-    }
-
     return (
       <Select
-        label={enableCustomIntegration() ? undefined : label}
         aria-label="编辑器"
         value={
           useCustomEditor
@@ -282,11 +266,9 @@ export class Integrations extends React.Component<
             {n}
           </option>
         ))}
-        {enableCustomIntegration() && (
-          <option key={CustomIntegrationValue} value={CustomIntegrationValue}>
-            {__DARWIN__ ? '配置自定义编辑器…' : '配置自定义编辑器…'}
-          </option>
-        )}
+        <option key={CustomIntegrationValue} value={CustomIntegrationValue}>
+          {__DARWIN__ ? '配置自定义编辑器…' : '配置自定义编辑器…'}
+        </option>
       </Select>
     )
   }
@@ -355,7 +337,6 @@ export class Integrations extends React.Component<
 
     return (
       <Select
-        label={enableCustomIntegration() ? undefined : '终端'}
         aria-label="终端"
         value={useCustomShell ? CustomIntegrationValue : selectedShell}
         onChange={this.onSelectedShellChanged}
@@ -365,11 +346,9 @@ export class Integrations extends React.Component<
             {n}
           </option>
         ))}
-        {enableCustomIntegration() && (
-          <option key={CustomIntegrationValue} value={CustomIntegrationValue}>
-            {__DARWIN__ ? '配置自定义终端…' : '配置自定义终端…'}
-          </option>
-        )}
+        <option key={CustomIntegrationValue} value={CustomIntegrationValue}>
+          {__DARWIN__ ? '配置自定义终端…' : '配置自定义终端…'}
+        </option>
       </Select>
     )
   }
@@ -516,17 +495,74 @@ export class Integrations extends React.Component<
     )
   }
 
-  private renderGeneralSettings() {
-    if (!enableCustomIntegration()) {
-      return (
-        <>
-          <h2>默认应用</h2>
-          <Row>{this.renderExternalEditor()}</Row>
-          <Row>{this.renderSelectedShell()}</Row>
-        </>
-      )
-    }
+  private onCopilotAppPathChanged = (path: string) => {
+    this.setState({ copilotAppPath: path })
+    this.props.onCopilotAppPathChanged(path)
+  }
 
+  private onChooseCopilotAppPath = async () => {
+    const path = await showOpenDialog({
+      title: '选择 GitHub Copilot',
+      properties: __DARWIN__ ? ['openFile', 'openDirectory'] : ['openFile'],
+      filters: [
+        { name: 'GitHub Copilot', extensions: [__DARWIN__ ? 'app' : 'exe'] },
+      ],
+    })
+
+    if (path !== null) {
+      this.onCopilotAppPathChanged(path)
+    }
+  }
+
+  private renderCopilotApp() {
+    return (
+      <fieldset>
+        <legend>
+          <h2>GitHub Copilot</h2>
+        </legend>
+        <p>
+          体验原生构建于 GitHub 上的智能体驱动开发。{' '}
+          <LinkButton uri={copilotAppMarketingUrl}>
+            了解有关 GitHub Copilot 的更多信息
+          </LinkButton>
+          。
+        </p>
+        <Row>
+          <div className="custom-integration-form-container">
+            <div className="custom-integration-form-path-container">
+              <TextBox
+                label="应用位置"
+                value={this.state.copilotAppPath}
+                placeholder={
+                  __DARWIN__ ? 'GitHub Copilot.app 的路径' : 'github.exe 的路径'
+                }
+                onValueChanged={this.onCopilotAppPathChanged}
+                ariaDescribedBy={
+                  this.props.copilotAppPathError === undefined
+                    ? undefined
+                    : 'copilot-app-path-error'
+                }
+              />
+              <Button onClick={this.onChooseCopilotAppPath}>选择…</Button>
+            </div>
+            {this.props.copilotAppPathError !== undefined && (
+              <div className="custom-integration-form-error">
+                <InputError
+                  id="copilot-app-path-error"
+                  trackedUserInput={this.state.copilotAppPath}
+                  ariaLiveMessage={this.props.copilotAppPathError}
+                >
+                  {this.props.copilotAppPathError}
+                </InputError>
+              </div>
+            )}
+          </div>
+        </Row>
+      </fieldset>
+    )
+  }
+
+  private renderGeneralSettings() {
     return (
       <>
         <fieldset>
@@ -544,6 +580,7 @@ export class Integrations extends React.Component<
           <Row>{this.renderSelectedShell()}</Row>
           {this.state.useCustomShell && this.renderCustomShell()}
         </fieldset>
+        {this.renderCopilotApp()}
       </>
     )
   }

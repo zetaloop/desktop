@@ -29,6 +29,9 @@ interface IAuthorHandleProps {
   /** Whether the input element has the focus */
   readonly isInputFocused: boolean
 
+  /** Whether the author may be removed. */
+  readonly readOnly: boolean
+
   /** Callback to invoke when the user presses a key */
   readonly onKeyDown: (
     index: number,
@@ -59,13 +62,18 @@ export class AuthorHandle extends React.Component<IAuthorHandleProps> {
 
   private getAriaLabel() {
     const { author } = this.props
+    const instruction = this.props.readOnly ? '' : '按退格键或删除键来删除'
     if (isKnownAuthor(author)) {
-      return `${getFullTextForAuthor(author)} 按退格键或删除键来删除`
+      return `${getFullTextForAuthor(author)}${
+        instruction ? ` ${instruction}` : ''
+      }`
     }
 
     const isError = author.state === 'error'
     const stateAriaLabel = isError ? '未找到该用户' : '正在查找该用户'
-    return `${author.username}，${stateAriaLabel}, 按退格键或删除键来删除`
+    return `${author.username}，${stateAriaLabel}${
+      instruction ? `，${instruction}` : ''
+    }`
   }
 
   private getClassName() {
@@ -124,6 +132,7 @@ export class AuthorHandle extends React.Component<IAuthorHandleProps> {
         role="option"
         aria-label={this.getAriaLabel()}
         aria-selected={isFocused}
+        aria-disabled={this.props.readOnly || undefined}
         onKeyDown={this.onKeyDown}
         onClick={this.onHandleClick}
         tabIndex={this.getTabIndex()}
@@ -140,7 +149,12 @@ export class AuthorHandle extends React.Component<IAuthorHandleProps> {
             symbol={author.state === 'error' ? octicons.stop : syncClockwise}
           />
         )}
-        <button onClick={this.onRemoveClick} tabIndex={-1}>
+        <button
+          onClick={this.onRemoveClick}
+          tabIndex={-1}
+          disabled={this.props.readOnly}
+          aria-label={`Remove ${getDisplayTextForAuthor(author)}`}
+        >
           <Octicon className="delete" symbol={octicons.x} />
         </button>
       </div>

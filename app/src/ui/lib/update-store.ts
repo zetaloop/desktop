@@ -232,7 +232,7 @@ class UpdateStore {
             return
           }
         }
-      } catch (error) {
+      } catch {
         this.onUpdateNotAvailable()
         return
       }
@@ -336,7 +336,7 @@ class UpdateStore {
       this.newReleases = await generateReleaseSummary()
     }
 
-    if (this.newReleases === null) {
+    if (this.newReleases === null || this.newReleases.length === 0) {
       return false
     }
 
