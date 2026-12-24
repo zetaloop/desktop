@@ -20,6 +20,7 @@ import {
   RevealInFileManagerLabel,
 } from '../context-menu'
 import { openFile } from '../open-file'
+import { getDefaultFileAction } from '../default-file-action'
 import { Button } from '../button'
 import { IMenuItem } from '../../../lib/menu-item'
 import {
@@ -410,6 +411,7 @@ const makeMarkerConflictDropdownClickHandler = (
       {
         label: OpenWithDefaultProgramLabel,
         action: () => openFile(absoluteFilePath, dispatcher),
+        enabled: getDefaultFileAction(absoluteFilePath) === 'open',
       },
       {
         label: RevealInFileManagerLabel,

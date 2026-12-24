@@ -22,6 +22,11 @@ export async function createCommit(
     noVerify?: boolean
     signOff?: boolean
     allowEmpty?: boolean
+    /** Preserve the verified diff basis of restored partial selections through staging. */
+    readonly certifiedPartialDiffs?: ReadonlyMap<
+      string,
+      ITextDiff | ILargeTextDiff
+    >
     partialDiffsByFileID?: ReadonlyMap<string, ITextDiff | ILargeTextDiff>
     requireDisplayedDiffForPartial?: boolean
   } & HookCallbackOptions
@@ -31,7 +36,7 @@ export async function createCommit(
   // do the same thing.
   await unstageAll(repository)
 
-  await stageFiles(repository, files, {
+  await stageFiles(repository, files, options?.certifiedPartialDiffs, {
     partialDiffsByFileID: options?.partialDiffsByFileID,
     requireDisplayedDiffForPartial: options?.requireDisplayedDiffForPartial,
   })

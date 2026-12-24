@@ -119,6 +119,14 @@ export function buildTestMenu() {
       click: emit('test-notification'),
     },
     {
+      label: '分发 CLI 操作',
+      click: emit('test-cli-action'),
+    },
+    {
+      label: '发送统计信息',
+      click: emit('test-send-stats'),
+    },
+    {
       label: '弹窗',
       submenu: [
         {
@@ -140,6 +148,14 @@ export function buildTestMenu() {
         {
           label: '关于（测试模式）',
           click: emit('test-about-dialog'),
+        },
+        {
+          label: 'Copilot snapshot card',
+          click: emit('test-copilot-snapshot-card'),
+        },
+        {
+          label: 'Token expiration',
+          click: emit('test-token-expiration'),
         },
       ],
     },

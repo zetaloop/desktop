@@ -10,7 +10,7 @@ import { dialogTransitionTimeout } from './app'
 import { GitError, isAuthFailureError } from '../lib/git/core'
 import { Popup, PopupType } from '../models/popup'
 import { OkCancelButtonGroup } from './dialog/ok-cancel-button-group'
-import { ErrorWithMetadata } from '../lib/error-with-metadata'
+import { ErrorWithMetadata, getErrorCauses } from '../lib/error-with-metadata'
 import { RetryActionType, RetryAction } from '../models/retry-actions'
 import { Ref } from './lib/ref'
 import { GitError as DugiteError } from 'dugite'
@@ -23,6 +23,8 @@ import { coerceToString } from '../lib/git/coerce-to-string'
 interface IAppErrorProps {
   /** The error to be displayed  */
   readonly error: Error
+  /** Show retained nested failures only for an explicit details request. */
+  readonly showCauses?: boolean
 
   /** Called to dismiss the dialog */
   readonly onDismissed: () => void
@@ -242,17 +244,29 @@ export class AppError extends React.Component<IAppErrorProps, IAppErrorState> {
   }
 
   private renderFooter(error: Error) {
+    const underlyingError = getUnderlyingError(error)
     if (isCloneError(error)) {
       return this.renderRetryCloneFooter()
     }
-
-    const underlyingError = getUnderlyingError(error)
 
     if (isGitError(underlyingError)) {
       const { gitError } = underlyingError.result
       if (gitError !== null && isAuthFailureError(gitError)) {
         return this.renderOpenPreferencesFooter()
       }
+    }
+
+    if (getRetryActionType(error) === RetryActionType.Push) {
+      return (
+        <DialogFooter>
+          <OkCancelButtonGroup
+            okButtonText="重试推送"
+            onOkButtonClick={this.onRetryAction}
+            cancelButtonText="关闭"
+            onCancelButtonClick={this.onCloseButtonClick}
+          />
+        </DialogFooter>
+      )
     }
 
     return this.renderDefaultFooter()
@@ -313,6 +327,19 @@ export class AppError extends React.Component<IAppErrorProps, IAppErrorState> {
         <DialogContent onRef={this.onDialogContentRef}>
           <div id="app-error-description">
             {this.renderErrorMessage(error)}
+            {this.props.showCauses &&
+              getErrorCauses(error)
+                .filter(
+                  (cause): cause is Error =>
+                    cause instanceof Error &&
+                    !(cause instanceof ErrorWithMetadata) &&
+                    cause !== getUnderlyingError(error)
+                )
+                .map((cause, index) => (
+                  <React.Fragment key={index}>
+                    {this.renderErrorMessage(cause)}
+                  </React.Fragment>
+                ))}
             {this.renderContentAfterErrorMessage(error)}
           </div>
         </DialogContent>
@@ -322,19 +349,24 @@ export class AppError extends React.Component<IAppErrorProps, IAppErrorState> {
   }
 }
 
-function getUnderlyingError(error: Error): Error {
-  return isErrorWithMetaData(error) ? error.underlyingError : error
+export function getUnderlyingError(error: Error): Error {
+  const copilotError = getErrorCauses(error).find(
+    (cause): cause is CopilotError => cause instanceof CopilotError
+  )
+  return (
+    copilotError ?? (isErrorWithMetaData(error) ? error.underlyingError : error)
+  )
 }
 
-function isErrorWithMetaData(error: Error): error is ErrorWithMetadata {
+export function isErrorWithMetaData(error: Error): error is ErrorWithMetadata {
   return error instanceof ErrorWithMetadata
 }
 
-function isGitError(error: Error): error is GitError {
+export function isGitError(error: Error): error is GitError {
   return error instanceof GitError
 }
 
-function isRawGitError(error: Error | null) {
+export function isRawGitError(error: Error | null) {
   if (!error) {
     return false
   }

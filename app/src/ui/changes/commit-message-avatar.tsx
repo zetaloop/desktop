@@ -18,7 +18,11 @@ import { Repository } from '../../models/repository'
 import classNames from 'classnames'
 import { RepoRulesMetadataFailures } from '../../models/repo-rules'
 import { RepoRulesMetadataFailureList } from '../repository-rules/repo-rules-failure-list'
-import { Account } from '../../models/account'
+import {
+  Account,
+  getFriendlyEndpoint,
+  IAccountIdentity,
+} from '../../models/account'
 
 export type CommitMessageAvatarWarningType =
   | 'none'
@@ -36,6 +40,9 @@ interface ICommitMessageAvatarState {
 }
 
 interface ICommitMessageAvatarProps {
+  /** Assigned account whose Desktop-managed identity is used, if any. */
+  readonly managedAccount?: IAccountIdentity
+  readonly managedAccountSignedOut?: boolean
   /** The user whose avatar should be displayed. */
   readonly user?: IAvatarUser
 
@@ -77,6 +84,9 @@ interface ICommitMessageAvatarProps {
    */
   readonly repository: Repository
 
+  /** Whether the manual author controls are active. Defaults to true. */
+  readonly isActive?: boolean
+
   readonly onUpdateEmail: (email: string) => void
 
   /**
@@ -104,6 +114,7 @@ export class CommitMessageAvatar extends React.Component<
 > {
   private avatarButtonRef: HTMLButtonElement | null = null
   private warningBadgeRef = React.createRef<HTMLDivElement>()
+  private gitConfigLocationRequestID = 0
 
   public constructor(props: ICommitMessageAvatarProps) {
     super(props)
@@ -113,33 +124,67 @@ export class CommitMessageAvatar extends React.Component<
       accountEmail: this.props.preferredAccountEmail,
       isGitConfigLocal: false,
     }
-    this.determineGitConfigLocation()
+    if (props.isActive !== false) {
+      this.determineGitConfigLocation()
+    }
   }
 
   public componentDidUpdate(prevProps: ICommitMessageAvatarProps) {
+    if (this.props.isActive === false && prevProps.isActive !== false) {
+      this.gitConfigLocationRequestID++
+    }
+    if (this.props.isActive === false && this.state.isPopoverOpen) {
+      this.closePopover()
+    }
+
     if (
-      this.props.user?.name !== prevProps.user?.name ||
-      this.props.user?.email !== prevProps.user?.email
+      this.props.isActive !== false &&
+      (prevProps.isActive === false ||
+        prevProps.managedAccount !== this.props.managedAccount ||
+        this.props.user?.name !== prevProps.user?.name ||
+        this.props.user?.email !== prevProps.user?.email ||
+        this.props.repository.path !== prevProps.repository.path)
     ) {
       this.determineGitConfigLocation()
     }
 
     if (
-      this.props.preferredAccountEmail !== prevProps.preferredAccountEmail &&
-      this.state.accountEmail === prevProps.preferredAccountEmail
+      (this.props.preferredAccountEmail !== prevProps.preferredAccountEmail &&
+        this.state.accountEmail === prevProps.preferredAccountEmail) ||
+      (this.props.accountEmails !== prevProps.accountEmails &&
+        !this.props.accountEmails.includes(this.state.accountEmail))
     ) {
       this.setState({ accountEmail: this.props.preferredAccountEmail })
     }
   }
 
-  private async determineGitConfigLocation() {
-    const isGitConfigLocal = await this.isGitConfigLocal()
-    this.setState({ isGitConfigLocal })
+  public componentWillUnmount() {
+    this.gitConfigLocationRequestID++
   }
 
-  private isGitConfigLocal = async () => {
+  private async determineGitConfigLocation() {
+    const requestID = ++this.gitConfigLocationRequestID
+    if (this.props.managedAccount !== undefined) {
+      return
+    }
+    const isGitConfigLocal = await this.isGitConfigLocal(requestID)
+    if (
+      this.avatarButtonRef !== null &&
+      requestID === this.gitConfigLocationRequestID
+    ) {
+      this.setState({ isGitConfigLocal })
+    }
+  }
+
+  private isGitConfigLocal = async (requestID: number) => {
     const { repository } = this.props
     const localName = await getConfigValue(repository, 'user.name', true)
+    if (
+      requestID !== this.gitConfigLocationRequestID ||
+      this.props.isActive === false
+    ) {
+      return false
+    }
     const localEmail = await getConfigValue(repository, 'user.email', true)
     return localName !== null || localEmail !== null
   }
@@ -181,7 +226,9 @@ export class CommitMessageAvatar extends React.Component<
           {warningType !== 'none' && this.renderWarningBadge()}
           <Avatar accounts={this.props.accounts} user={user} title={null} />
         </Button>
-        {this.state.isPopoverOpen && this.renderPopover()}
+        {this.props.isActive !== false &&
+          this.state.isPopoverOpen &&
+          this.renderPopover()}
       </div>
     )
   }
@@ -226,6 +273,9 @@ export class CommitMessageAvatar extends React.Component<
 
   private onAvatarClick = (event: React.FormEvent<HTMLButtonElement>) => {
     event.preventDefault()
+    if (this.props.isActive === false) {
+      return
+    }
     if (this.state.isPopoverOpen) {
       this.closePopover()
     } else {
@@ -234,6 +284,22 @@ export class CommitMessageAvatar extends React.Component<
   }
 
   private renderGitConfigPopover() {
+    if (this.props.managedAccount !== undefined) {
+      return (
+        <>
+          <p>邮箱：{this.props.email}</p>
+          {this.renderManagedIdentityInfo()}
+          <Row className="button-row">
+            <OkCancelButtonGroup
+              className="managed-identity-actions"
+              okButtonText="编辑账号身份"
+              onOkButtonClick={this.onOpenGitSettings}
+              onCancelButtonClick={this.onIgnoreClick}
+            />
+          </Row>
+        </>
+      )
+    }
     const { user } = this.props
     const { isGitConfigLocal } = this.state
 
@@ -278,7 +344,9 @@ export class CommitMessageAvatar extends React.Component<
 
     const sharedHeader = (
       <>
-        当前 Git 信息中的邮箱（
+        {this.props.managedAccount === undefined
+          ? '当前全局 Git 配置中的邮箱（'
+          : '当前账号托管提交身份中的邮箱（'}
         <span className="git-email">{this.props.email}</span>）
       </>
     )
@@ -302,15 +370,19 @@ export class CommitMessageAvatar extends React.Component<
             </Select>
           </Row>
         )}
-        <Row>
-          <div className="secondary-text">
-            您{hasEmails ? '也' : ''}可以在{' '}
-            <LinkButton onClick={this.onRepositorySettingsClick}>
-              仓库设置
-            </LinkButton>{' '}
-            中单独设置在该仓库中使用的邮箱。
-          </div>
-        </Row>
+        {this.props.managedAccount !== undefined ? (
+          this.renderManagedIdentityInfo()
+        ) : (
+          <Row>
+            <div className="secondary-text">
+              您{hasEmails ? '也' : ''}可以在{' '}
+              <LinkButton onClick={this.onRepositorySettingsClick}>
+                仓库设置
+              </LinkButton>{' '}
+              中单独设置在该仓库中使用的邮箱。
+            </div>
+          </Row>
+        )}
         <Row className="button-row">
           <Button onClick={this.onIgnoreClick} type="button">
             忽略
@@ -368,6 +440,36 @@ export class CommitMessageAvatar extends React.Component<
     }
 
     return
+  }
+
+  private renderManagedIdentityInfo() {
+    const account = this.props.managedAccount
+    if (account === undefined) {
+      return null
+    }
+    return (
+      <>
+        <p>
+          GitHub Desktop 使用此仓库所分配账号（
+          {getFriendlyEndpoint(account.endpoint)} 上的 @{account.login}
+          ）已保存的身份。
+        </p>
+        {this.props.managedAccountSignedOut && (
+          <p>
+            此账号已退出登录。GitHub Desktop
+            仍将继续使用已保存的身份。登录以检查此邮箱是否归属于 GitHub
+            上的此账号。
+          </p>
+        )}
+        <p className="secondary-text">
+          在{' '}
+          <LinkButton onClick={this.onOpenGitSettings}>
+            {__DARWIN__ ? '偏好设置' : '选项'} &gt; Git
+          </LinkButton>{' '}
+          中编辑此身份。更改也会应用到分配给此账号的其他仓库。
+        </p>
+      </>
+    )
   }
 
   private getCommittingAsTitle(): string | JSX.Element | undefined {
@@ -437,7 +539,10 @@ export class CommitMessageAvatar extends React.Component<
 
   private onOpenGitSettings = () => {
     this.closePopover()
-    if (this.state.isGitConfigLocal) {
+    if (
+      this.props.managedAccount === undefined &&
+      this.state.isGitConfigLocal
+    ) {
       this.props.onOpenRepositorySettings()
     } else {
       this.props.onOpenGitSettings()

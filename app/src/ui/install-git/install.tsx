@@ -37,7 +37,7 @@ export class InstallGit extends React.Component<IInstallGitProps, {}> {
 
   private onExternalLink = (e: React.MouseEvent<HTMLButtonElement>) => {
     const url = `https://docs.github.com/zh/get-started/getting-started-with-git/set-up-git#setting-up-git`
-    shell.openExternal(url)
+    shell.openInBrowser(url)
   }
 
   public render() {

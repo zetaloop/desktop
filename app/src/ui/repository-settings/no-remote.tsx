@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { DialogContent } from '../dialog'
 import { LinkButton } from '../lib/link-button'
 import { CallToAction } from '../lib/call-to-action'
 
@@ -16,14 +15,12 @@ interface INoRemoteProps {
 export class NoRemote extends React.Component<INoRemoteProps, {}> {
   public render() {
     return (
-      <DialogContent>
-        <CallToAction actionTitle="发布" onAction={this.props.onPublish}>
-          <div className="no-remote-publish-message">
-            把仓库发布到 GitHub 吧。是否需要帮助？
-            <LinkButton uri={HelpURL}>点击了解远程仓库</LinkButton>。
-          </div>
-        </CallToAction>
-      </DialogContent>
+      <CallToAction actionTitle="发布" onAction={this.props.onPublish}>
+        <div className="no-remote-publish-message">
+          把仓库发布到 GitHub 吧。是否需要帮助？
+          <LinkButton uri={HelpURL}>点击了解远程仓库</LinkButton>。
+        </div>
+      </CallToAction>
     )
   }
 }

@@ -49,6 +49,8 @@ describe('IPC channel contract', () => {
     'focus',
     'blur',
     'update-accounts',
+    'resolve-image-token',
+    'resolved-image-token',
     'quit-and-install-updates',
     'quit-app',
     'minimize-window',
@@ -79,9 +81,11 @@ describe('IPC channel contract', () => {
     'is-running-under-arm64-translation',
     'move-to-trash',
     'show-item-in-folder',
+    'write-clipboard-text',
+    'confirm-reveal-directory',
     'show-contextual-menu',
     'is-window-focused',
-    'open-external',
+    'open-in-browser',
     'is-in-application-folder',
     'move-to-applications-folder',
     'check-for-updates',
@@ -98,6 +102,7 @@ describe('IPC channel contract', () => {
     'show-notification',
     'get-notifications-permission',
     'request-notifications-permission',
+    'open-notification-settings',
   ] as const
 
   describe('RequestChannels', () => {
@@ -146,7 +151,7 @@ describe('IPC channel contract', () => {
     it('includes critical request-response channels', () => {
       const critical: ReadonlyArray<keyof RequestResponseChannels> = [
         'get-path',
-        'open-external',
+        'open-in-browser',
         'show-save-dialog',
         'show-open-dialog',
         'should-use-dark-colors',

@@ -1,76 +1,276 @@
 import * as React from 'react'
-import { DialogContent } from '../dialog'
-import { Select } from '../lib/select'
-import type { ModelInfo } from '@github/copilot-sdk'
+import type { IBYOKProvider } from '../../lib/copilot/byok'
+import { isGHES } from '../../lib/endpoint-capabilities'
 import {
-  DefaultCopilotModel,
   type CopilotFeature,
+  getCopilotAccountCacheKey,
+  type CopilotModelsByAccount,
   type CopilotModelSelections,
+  type CopilotModelSelectionsByAccount,
+  type CopilotQuotaSnapshotsByAccount,
+  type CopilotQuotaSnapshots,
 } from '../../lib/stores/copilot-store'
+import {
+  CopilotLicenseTypeNoAccess,
+  isDotComAccount,
+  isEnterpriseAccount,
+  type Account,
+} from '../../models/account'
+import { DialogContent, DialogPreferredFocusClassName } from '../dialog'
+import { CallToAction } from '../lib/call-to-action'
+import type { Model } from '../../lib/copilot/types'
+import { CopilotUserSettings } from './copilot-user-settings'
+import { SnapshotCard } from './snapshot-card'
 
 interface ICopilotPreferencesProps {
-  readonly selectedCopilotModels: CopilotModelSelections
-  readonly copilotModels: ReadonlyArray<ModelInfo> | null
-  readonly copilotAvailable: boolean
+  readonly selectedCopilotModelsByAccount: CopilotModelSelectionsByAccount
+  readonly copilotModelsByAccount: CopilotModelsByAccount
+  readonly copilotQuotaSnapshotsByAccount: CopilotQuotaSnapshotsByAccount
+  readonly accounts: ReadonlyArray<Account>
+  readonly byokProviders: ReadonlyArray<IBYOKProvider>
+  readonly showBYOKSettings: boolean
+  readonly onSignIn: () => void
+  readonly onOpenCopilotPlans: () => void
+  readonly onOpenCopilotFeatureSettings: () => void
+  readonly alwaysUseCopilotForConflictResolution: boolean
   readonly onSelectedCopilotModelChanged: (
+    account: Account,
     feature: CopilotFeature,
     model: string | null
   ) => void
+  readonly onAlwaysUseCopilotForConflictResolutionChanged: (
+    checked: boolean
+  ) => void
+  readonly onConfigureCustomProviders: () => void
+  readonly onConfigureModels: (account: Account) => void
 }
 
-export class CopilotPreferences extends React.Component<ICopilotPreferencesProps> {
-  private onCommitMessageModelChanged = (
-    event: React.FormEvent<HTMLSelectElement>
-  ) => {
-    const value = event.currentTarget.value
-    this.props.onSelectedCopilotModelChanged(
-      'commit-message-generation',
-      value === DefaultCopilotModel ? null : value
-    )
-  }
+type CopilotAccessState =
+  | 'signed-out'
+  | 'checking'
+  | 'no-license'
+  | 'desktop-disabled'
 
+export class CopilotPreferences extends React.Component<ICopilotPreferencesProps> {
   public render() {
+    const accounts = this.getCopilotSettingsAccounts()
+
+    if (accounts.length === 1) {
+      return (
+        <DialogContent className="copilot-tab">
+          {this.renderUserSettings(accounts[0])}
+        </DialogContent>
+      )
+    }
+
+    if (accounts.length > 1) {
+      return (
+        <DialogContent className="copilot-tab">
+          {this.renderAccountSnapshotCards(accounts)}
+        </DialogContent>
+      )
+    }
+
+    const accessState = this.getCopilotAccessState()
+
     return (
-      <DialogContent>
-        <div className="copilot-section">
-          <h2 id="copilot-model-heading">
-            {__DARWIN__ ? '语言模型' : '语言模型'}
-          </h2>
-          {this.renderModelPicker()}
+      <DialogContent className="copilot-tab">
+        <div className="copilot-tab-content">
+          <div className="copilot-access-state">
+            {this.renderAccessState(accessState)}
+          </div>
         </div>
       </DialogContent>
     )
   }
 
-  private renderModelPicker() {
-    if (!this.props.copilotAvailable) {
-      return <p>请在账户分页登录 GitHub.com 账户，然后配置 Copilot 设置。</p>
-    }
+  private renderUserSettings(account: Account): JSX.Element {
+    return (
+      <CopilotUserSettings
+        account={account}
+        selectedCopilotModels={this.getSelectedCopilotModels(account)}
+        copilotModels={this.getCopilotModels(account)}
+        copilotQuotaSnapshots={this.getCopilotQuotaSnapshots(account)}
+        byokProviders={this.props.byokProviders}
+        showBYOKSettings={this.props.showBYOKSettings}
+        alwaysUseCopilotForConflictResolution={
+          this.props.alwaysUseCopilotForConflictResolution
+        }
+        onSelectedCopilotModelChanged={this.props.onSelectedCopilotModelChanged}
+        onAlwaysUseCopilotForConflictResolutionChanged={
+          this.props.onAlwaysUseCopilotForConflictResolutionChanged
+        }
+        onConfigureCustomProviders={this.props.onConfigureCustomProviders}
+      />
+    )
+  }
 
-    const { copilotModels, selectedCopilotModels } = this.props
-    const selectedModel =
-      selectedCopilotModels['commit-message-generation'] ?? null
+  private renderAccountSnapshotCards(
+    accounts: ReadonlyArray<Account>
+  ): JSX.Element {
+    const dotComAccounts = accounts.filter(isDotComAccount)
+    const enterpriseAccounts = accounts.filter(isEnterpriseAccount)
 
-    if (copilotModels === null) {
-      return <p>正在加载可用模型…</p>
-    }
+    return (
+      <div className="copilot-tab-content">
+        <div className="copilot-settings-scroll">
+          <div className="copilot-section copilot-account-snapshot-groups">
+            {this.renderAccountSnapshotCardGroup('GitHub.com', dotComAccounts)}
+            {this.renderAccountSnapshotCardGroup(
+              'GitHub 企业版',
+              enterpriseAccounts
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
-    if (copilotModels.length === 0) {
-      return <p>没有可用模型。请检查 Copilot 订阅。</p>
+  private renderAccountSnapshotCardGroup(
+    heading: string,
+    accounts: ReadonlyArray<Account>
+  ): JSX.Element | null {
+    if (accounts.length === 0) {
+      return null
     }
 
     return (
-      <Select
-        label={__DARWIN__ ? '提交消息生成' : '提交消息生成'}
-        value={selectedModel ?? DefaultCopilotModel}
-        onChange={this.onCommitMessageModelChanged}
-      >
-        {copilotModels.map(m => (
-          <option key={m.id} value={m.id}>
-            {m.id === DefaultCopilotModel ? `${m.name}（默认）` : m.name}
-          </option>
-        ))}
-      </Select>
+      <div className="copilot-account-snapshot-card-group">
+        <h2>{heading}</h2>
+        <div className="copilot-account-snapshot-card-list">
+          {accounts.map(account => (
+            <SnapshotCard
+              key={getCopilotAccountCacheKey(account)}
+              account={account}
+              snapshots={this.getCopilotQuotaSnapshots(account)}
+              onConfigureModels={this.props.onConfigureModels}
+            />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  private getCopilotAccounts(): ReadonlyArray<Account> {
+    return this.props.accounts.filter(account => !isGHES(account.endpoint))
+  }
+
+  private getCopilotSettingsAccounts(): ReadonlyArray<Account> {
+    return this.getCopilotAccounts().filter(
+      account =>
+        account.isCopilotDesktopEnabled === true &&
+        account.copilotLicenseType !== undefined &&
+        account.copilotLicenseType !== CopilotLicenseTypeNoAccess
+    )
+  }
+
+  private getCopilotModels(account: Account): ReadonlyArray<Model> | null {
+    return (
+      this.props.copilotModelsByAccount.get(
+        getCopilotAccountCacheKey(account)
+      ) ?? null
+    )
+  }
+
+  private getSelectedCopilotModels(account: Account): CopilotModelSelections {
+    return (
+      this.props.selectedCopilotModelsByAccount.get(
+        getCopilotAccountCacheKey(account)
+      ) ?? {}
+    )
+  }
+
+  private getCopilotQuotaSnapshots(
+    account: Account
+  ): CopilotQuotaSnapshots | null {
+    return (
+      this.props.copilotQuotaSnapshotsByAccount.get(
+        getCopilotAccountCacheKey(account)
+      ) ?? null
+    )
+  }
+
+  private getCopilotAccessState(): CopilotAccessState {
+    const accounts = this.getCopilotAccounts()
+
+    if (accounts.length === 0) {
+      return 'signed-out'
+    }
+
+    let hasCheckingAccount = false
+    let hasNoAccessAccount = false
+    let hasDesktopDisabledAccount = false
+
+    for (const account of accounts) {
+      if (
+        account.copilotLicenseType === undefined ||
+        account.isCopilotDesktopEnabled === undefined
+      ) {
+        hasCheckingAccount = true
+      } else if (account.copilotLicenseType === CopilotLicenseTypeNoAccess) {
+        hasNoAccessAccount = true
+      } else if (account.isCopilotDesktopEnabled === false) {
+        hasDesktopDisabledAccount = true
+      }
+    }
+
+    if (hasCheckingAccount) {
+      return 'checking'
+    }
+
+    if (hasDesktopDisabledAccount) {
+      return 'desktop-disabled'
+    }
+
+    if (hasNoAccessAccount) {
+      return 'no-license'
+    }
+
+    return 'checking'
+  }
+
+  private renderAccessState(accessState: CopilotAccessState): JSX.Element {
+    switch (accessState) {
+      case 'signed-out':
+        return this.renderAccessCallToAction(
+          '请登录具有 Copilot 许可的账号来配置 Copilot 设置。',
+          '登录',
+          this.props.onSignIn,
+          DialogPreferredFocusClassName
+        )
+      case 'checking':
+        return <p>正在检查 Copilot 访问权限…</p>
+      case 'no-license':
+        return this.renderAccessCallToAction(
+          'GitHub Desktop 的 Copilot 功能需要 GitHub Copilot 许可。',
+          '查看 Copilot 方案',
+          this.props.onOpenCopilotPlans
+        )
+      case 'desktop-disabled':
+        return this.renderAccessCallToAction(
+          '您的账号有 Copilot 许可，但 Copilot 功能设置中关闭了“GitHub Desktop 中的 Copilot”。',
+          '打开 Copilot 功能设置',
+          this.props.onOpenCopilotFeatureSettings
+        )
+    }
+  }
+
+  private renderAccessCallToAction(
+    message: string,
+    actionTitle: string,
+    onAction: () => void,
+    buttonClassName?: string
+  ): JSX.Element {
+    return (
+      <div className="copilot-access-call-to-action">
+        <CallToAction
+          actionTitle={actionTitle}
+          onAction={onAction}
+          buttonClassName={buttonClassName}
+        >
+          <div>{message}</div>
+        </CallToAction>
+      </div>
     )
   }
 }

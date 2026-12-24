@@ -30,6 +30,7 @@ import {
   supportsNotificationsPermissionRequest,
 } from 'desktop-notifications'
 import { LinkButton } from '../lib/link-button'
+import { openNotificationSettings } from '../main-process-proxy'
 
 enum TestNotificationType {
   PullRequestReview,
@@ -219,7 +220,9 @@ export class TestNotifications extends React.Component<
         <>
           <span className="warning-icon">⚠️</span> GitHub Desktop
           没有显示通知的权限。请在{' '}
-          <LinkButton uri={notificationSettingsURL}>系统通知设置</LinkButton>{' '}
+          <LinkButton onClick={openNotificationSettings}>
+            系统通知设置
+          </LinkButton>{' '}
           中设置允许。
         </>
       )
@@ -230,8 +233,8 @@ export class TestNotifications extends React.Component<
     return (
       <>
         请确保已在{' '}
-        <LinkButton uri={notificationSettingsURL}>系统通知设置</LinkButton> 里为
-        GitHub Desktop {verb}了通知权限。
+        <LinkButton onClick={openNotificationSettings}>系统通知设置</LinkButton>{' '}
+        里为 GitHub Desktop {verb}了通知权限。
       </>
     )
   }
@@ -293,7 +296,7 @@ export class TestNotifications extends React.Component<
         }
 
         this.props.notificationsDebugStore.simulatePullRequestReviewNotification(
-          this.props.repository.gitHubRepository,
+          this.props.repository,
           pullRequestNumber,
           review
         )
@@ -310,7 +313,7 @@ export class TestNotifications extends React.Component<
         const { comment, isIssueComment } = commentInfo
 
         this.props.notificationsDebugStore.simulatePullRequestCommentNotification(
-          this.props.repository.gitHubRepository,
+          this.props.repository,
           pullRequest,
           comment,
           isIssueComment

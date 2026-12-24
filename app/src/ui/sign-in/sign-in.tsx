@@ -5,7 +5,6 @@ import {
   SignInStep,
   IEndpointEntryState,
   IAuthenticationState,
-  IExistingAccountWarning,
 } from '../../lib/stores'
 import { assertNever } from '../../lib/fatal-error'
 import { Row } from '../lib/row'
@@ -14,14 +13,17 @@ import { Dialog, DialogError, DialogContent, DialogFooter } from '../dialog'
 
 import { OkCancelButtonGroup } from '../dialog/ok-cancel-button-group'
 import { Ref } from '../lib/ref'
+import { PopupType } from '../../models/popup'
 import { getHTMLURL } from '../../lib/api'
+import {
+  EnterpriseServerConfirmation,
+  enterpriseServerConfirmationDescriptionId,
+} from '../lib/enterprise-server-confirmation'
 
 interface ISignInProps {
   readonly dispatcher: Dispatcher
   readonly signInState: SignInState | null
   readonly onDismissed: () => void
-  readonly isCredentialHelperSignIn?: boolean
-  readonly credentialHelperUrl?: string
 }
 
 interface ISignInState {
@@ -63,13 +65,12 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
   }
 
   public componentWillReceiveProps(nextProps: ISignInProps) {
-    if (nextProps.signInState !== this.props.signInState) {
-      if (
-        nextProps.signInState &&
-        nextProps.signInState.kind === SignInStep.Success
-      ) {
-        this.onDismissed()
-      }
+    if (
+      this.props.signInState?.kind !== SignInStep.Success &&
+      nextProps.signInState?.kind === SignInStep.Success
+    ) {
+      // The result callback may already have closed this and its parent dialog.
+      this.props.dispatcher.closePopup(PopupType.SignIn)
     }
   }
 
@@ -86,16 +87,10 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
       case SignInStep.EndpointEntry:
         this.props.dispatcher.setSignInEndpoint(this.state.endpoint)
         break
-      case SignInStep.ExistingAccountWarning:
-        this.props.dispatcher
-          .removeAccount(state.existingAccount)
-          .then(() => this.props.dispatcher.setSignInEndpoint(state.endpoint))
-        break
       case SignInStep.Authentication:
         this.props.dispatcher.requestBrowserAuthentication()
         break
       case SignInStep.Success:
-        this.onDismissed()
         break
       default:
         assertNever(state, `Unknown sign in step ${stepKind}`)
@@ -124,9 +119,6 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
         disableSubmit = this.state.endpoint.length === 0
         primaryButtonText = '继续'
         break
-      case SignInStep.ExistingAccountWarning:
-        primaryButtonText = continueWithBrowserLabel
-        break
       case SignInStep.Authentication:
         primaryButtonText = continueWithBrowserLabel
         break
@@ -146,19 +138,6 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
     )
   }
 
-  private renderExistingAccountWarningStep(state: IExistingAccountWarning) {
-    return (
-      <DialogContent>
-        <p className="existing-account-warning">
-          您已登录 <Ref>{new URL(getHTMLURL(state.endpoint)).host}</Ref> 上的{' '}
-          <Ref>{state.existingAccount.login}</Ref>{' '}
-          账号。如果再继续登录的话，当前账号会先退出。
-        </p>
-        {browserSignInInfoContent}
-      </DialogContent>
-    )
-  }
-
   private renderEndpointEntryStep(state: IEndpointEntryState) {
     return (
       <DialogContent>
@@ -175,16 +154,23 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
   }
 
   private renderAuthenticationStep(state: IAuthenticationState) {
-    const credentialHelperInfo =
-      this.props.isCredentialHelperSignIn && this.props.credentialHelperUrl ? (
-        <p>
-          Git 请求使用凭据来访问 <Ref>{this.props.credentialHelperUrl}</Ref>。
-        </p>
-      ) : undefined
+    if (state.isUnrecognizedEnterpriseServer) {
+      return (
+        <DialogContent>
+          <EnterpriseServerConfirmation endpoint={state.endpoint} />
+          {browserSignInInfoContent}
+        </DialogContent>
+      )
+    }
 
     return (
       <DialogContent>
-        {credentialHelperInfo}
+        {state.expectedLogin !== undefined && (
+          <p>
+            请在 <Ref>{new URL(getHTMLURL(state.endpoint)).host}</Ref>{' '}
+            上登录账号 <Ref>{state.expectedLogin}</Ref> 以继续。
+          </p>
+        )}
         {browserSignInInfoContent}
       </DialogContent>
     )
@@ -202,8 +188,6 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
     switch (state.kind) {
       case SignInStep.EndpointEntry:
         return this.renderEndpointEntryStep(state)
-      case SignInStep.ExistingAccountWarning:
-        return this.renderExistingAccountWarningStep(state)
       case SignInStep.Authentication:
         return this.renderAuthenticationStep(state)
       case SignInStep.Success:
@@ -225,9 +209,18 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
     ) : null
 
     const title =
-      this.props.signInState.kind === SignInStep.Authentication
+      state.kind === SignInStep.Authentication
         ? SignInWithBrowserTitle
         : DefaultTitle
+
+    const confirmationDialogProps =
+      state.kind === SignInStep.Authentication &&
+      state.isUnrecognizedEnterpriseServer
+        ? {
+            role: 'alertdialog' as const,
+            ariaDescribedBy: enterpriseServerConfirmationDescriptionId,
+          }
+        : {}
 
     return (
       <Dialog
@@ -238,6 +231,7 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
         onSubmit={this.onSubmit}
         loading={state.loading}
         ref={this.dialogRef}
+        {...confirmationDialogProps}
       >
         {errors}
         {this.renderStep()}
@@ -247,6 +241,12 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
   }
 
   private onDismissed = () => {
+    if (
+      this.props.signInState === null ||
+      this.props.signInState.kind === SignInStep.Success
+    ) {
+      return
+    }
     this.props.dispatcher.resetSignInState()
     this.props.onDismissed()
   }

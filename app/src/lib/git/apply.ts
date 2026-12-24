@@ -1,4 +1,3 @@
-import { GitError as DugiteError } from 'dugite'
 import { readFile } from 'fs/promises'
 import * as Path from 'path'
 import { git } from './core'
@@ -13,24 +12,26 @@ import {
   DiffSelection,
   DiffLineType,
 } from '../../models/diff'
-import { Repository, WorkingTree } from '../../models/repository'
+import { Repository } from '../../models/repository'
 import { getWorkingDirectoryDiff } from './diff'
 import { formatPatch, formatPatchToDiscardChanges } from '../patch-formatter'
 import { assertNever } from '../fatal-error'
 
+/** Stage selected lines using their certified diff basis when supplied. */
 export async function applyPatchToIndex(
   repository: Repository,
   file: WorkingDirectoryFileChange,
+  certifiedDiff?: ITextDiff | ILargeTextDiff,
   displayedDiff?: ITextDiff | ILargeTextDiff,
   requireDisplayedDiff: boolean = false
 ): Promise<void> {
-  if (displayedDiff !== undefined) {
+  if (certifiedDiff === undefined && displayedDiff !== undefined) {
     await assertDisplayedDiffMatchesWorkingDirectory(
       repository,
       file,
       displayedDiff
     )
-  } else if (requireDisplayedDiff) {
+  } else if (certifiedDiff === undefined && requireDisplayedDiff) {
     throw new Error(
       `Could not stage selected changes because the displayed diff is unavailable for ${file.path}`
     )
@@ -48,7 +49,7 @@ export async function applyPatchToIndex(
     // worst that could happen is that we re-stage a file already staged
     // by updateIndex.
     await git(
-      ['add', '--update', '--', file.status.oldPath],
+      ['--literal-pathspecs', 'add', '--update', '--', file.status.oldPath],
       repository.path,
       'applyPatchToIndex'
     )
@@ -56,7 +57,7 @@ export async function applyPatchToIndex(
     // Figure out the blob oid of the removed file
     // <mode> SP <type> SP <object> TAB <file>
     const oldFile = await git(
-      ['ls-tree', 'HEAD', '--', file.status.oldPath],
+      ['--literal-pathspecs', 'ls-tree', 'HEAD', '--', file.status.oldPath],
       repository.path,
       'applyPatchToIndex'
     )
@@ -81,7 +82,9 @@ export async function applyPatchToIndex(
   ]
 
   const diff =
-    displayedDiff ?? (await getWorkingDirectoryDiff(repository, file))
+    certifiedDiff ??
+    displayedDiff ??
+    (await getWorkingDirectoryDiff(repository, file))
 
   if (diff.kind !== DiffType.Text && diff.kind !== DiffType.LargeText) {
     const { kind } = diff
@@ -217,38 +220,6 @@ function splitLines(text: string): ReadonlyArray<string> {
   const lines = text.split(/\r\n|\n|\r/)
   const hasTrailingNewline = /(?:\r\n|\n|\r)$/.test(text)
   return hasTrailingNewline ? lines.slice(0, -1) : lines
-}
-
-/**
- * Test a patch to see if it will apply cleanly.
- *
- * @param workTree work tree (which should be checked out to a specific commit)
- * @param patch a Git patch (or patch series) to try applying
- * @returns whether the patch applies cleanly
- *
- * See `formatPatch` to generate a patch series from existing Git commits
- */
-export async function checkPatch(
-  workTree: WorkingTree,
-  patch: string
-): Promise<boolean> {
-  const result = await git(
-    ['apply', '--check', '-'],
-    workTree.path,
-    'checkPatch',
-    {
-      stdin: patch,
-      stdinEncoding: 'utf8',
-      expectedErrors: new Set<DugiteError>([DugiteError.PatchDoesNotApply]),
-    }
-  )
-
-  if (result.gitError === DugiteError.PatchDoesNotApply) {
-    // other errors will be thrown if encountered, so this is fine for now
-    return false
-  }
-
-  return true
 }
 
 /**

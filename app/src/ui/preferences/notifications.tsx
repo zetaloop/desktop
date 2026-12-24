@@ -9,6 +9,7 @@ import {
 } from 'desktop-notifications'
 import {
   getNotificationsPermission,
+  openNotificationSettings,
   requestNotificationsPermission,
 } from '../main-process-proxy'
 
@@ -122,7 +123,9 @@ export class Notifications extends React.Component<
         <div className="setting-hint-warning">
           <span className="warning-icon">⚠️</span> GitHub Desktop
           没有显示通知的权限。请在{' '}
-          <LinkButton uri={notificationSettingsURL}>系统通知设置</LinkButton>{' '}
+          <LinkButton onClick={openNotificationSettings}>
+            系统通知设置
+          </LinkButton>{' '}
           中设置允许。
         </div>
       )
@@ -133,8 +136,8 @@ export class Notifications extends React.Component<
     return (
       <>
         请确保已在{' '}
-        <LinkButton uri={notificationSettingsURL}>系统通知设置</LinkButton> 里为
-        GitHub Desktop {verb}了通知权限。
+        <LinkButton onClick={openNotificationSettings}>系统通知设置</LinkButton>{' '}
+        里为 GitHub Desktop {verb}了通知权限。
       </>
     )
   }

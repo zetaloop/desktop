@@ -121,7 +121,7 @@ export class ReleaseNotes extends React.Component<IReleaseNotesProps, {}> {
         emoji={this.props.emoji}
         onMarkdownLinkClicked={this.onMarkdownLinkClicked}
         underlineLinks={this.props.underlineLinks}
-        ariaLabel="Markdown 格式生成的发布说明"
+        title="Markdown 格式生成的发布说明"
       />
     )
   }
@@ -198,10 +198,10 @@ export class ReleaseNotes extends React.Component<IReleaseNotesProps, {}> {
   }
 
   private showAllReleaseNotes = () => {
-    shell.openExternal(ReleaseNotesUri)
+    shell.openInBrowser(ReleaseNotesUri)
   }
 
   private onMarkdownLinkClicked = (url: string) => {
-    shell.openExternal(url)
+    shell.openInBrowser(url)
   }
 }

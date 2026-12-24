@@ -11,6 +11,7 @@ import { RetryAction, RetryActionType } from '../../models/retry-actions'
 import { Dispatcher } from '../dispatcher'
 import { PathText } from '../lib/path-text'
 import { assertNever } from '../../lib/fatal-error'
+import { PopupType } from '../../models/popup'
 
 interface ILocalChangesOverwrittenDialogProps {
   readonly repository: Repository
@@ -57,7 +58,7 @@ export class LocalChangesOverwrittenDialog extends React.Component<
         id="local-changes-overwritten"
         loading={this.state.stashing}
         disabled={this.state.stashing}
-        onDismissed={this.props.onDismissed}
+        onDismissed={this.onDismissPopup}
         onSubmit={this.onSubmit}
         type="error"
         role="alertdialog"
@@ -97,8 +98,16 @@ export class LocalChangesOverwrittenDialog extends React.Component<
     )
   }
 
+  private get canStashChanges() {
+    return (
+      !this.props.hasExistingStash &&
+      !this.state.stashing &&
+      this.props.retryAction.type !== RetryActionType.PopStash
+    )
+  }
+
   private renderStashText() {
-    if (this.props.hasExistingStash && !this.state.stashing) {
+    if (!this.canStashChanges) {
       return null
     }
 
@@ -106,7 +115,7 @@ export class LocalChangesOverwrittenDialog extends React.Component<
   }
 
   private renderFooter() {
-    if (this.props.hasExistingStash && !this.state.stashing) {
+    if (!this.canStashChanges) {
       return <DefaultDialogFooter />
     }
 
@@ -150,6 +159,20 @@ export class LocalChangesOverwrittenDialog extends React.Component<
   }
 
   /**
+   * on Dismiss, abort rebase if the retryAction is rebase, then call the onDismissed callback
+   */
+  private onDismissPopup = async () => {
+    const { dispatcher, retryAction, onDismissed } = this.props
+    // default dismiss handler , closes the popup via onPopupDismissedFn
+    onDismissed()
+
+    // Rebase flow is interrupted, user aborting due to unstashed changes, close outer multi commit operation popup
+    if (retryAction.type === RetryActionType.Rebase) {
+      dispatcher.closePopup(PopupType.MultiCommitOperation)
+    }
+  }
+
+  /**
    * Returns a user-friendly string to describe the current retryAction.
    */
   private getRetryActionName() {
@@ -177,6 +200,8 @@ export class LocalChangesOverwrittenDialog extends React.Component<
         return '重排'
       case RetryActionType.DiscardChanges:
         return '放弃改动'
+      case RetryActionType.PopStash:
+        return '恢复暂存改动'
       default:
         assertNever(
           this.props.retryAction,
